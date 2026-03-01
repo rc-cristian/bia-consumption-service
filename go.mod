@@ -1,3 +1,3 @@
-module github.com/tuusuario/bia-consumption-service
+module github.com/rc-cristian/bia-consumption-service
 
 go 1.25.0
