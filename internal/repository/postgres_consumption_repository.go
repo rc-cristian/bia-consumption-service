@@ -18,6 +18,7 @@ func NewPostgresConsumptionRepository(db *sql.DB) *PostgresConsumptionRepository
 		db: db,
 	}
 }
+
 func (r *PostgresConsumptionRepository) GetConsumptionByPeriod(
 	meterIDs []int,
 	startDate time.Time,
@@ -38,12 +39,16 @@ func (r *PostgresConsumptionRepository) GetConsumptionByPeriod(
 		return nil, fmt.Errorf("invalid kind_period")
 	}
 
-	
-	idStrings := make([]string, len(meterIDs))
+	placeholders := make([]string, len(meterIDs))
+	args := make([]interface{}, len(meterIDs)+2)
+
 	for i, id := range meterIDs {
-		idStrings[i] = fmt.Sprintf("%d", id)
+		placeholders[i] = fmt.Sprintf("$%d", i+1)
+		args[i] = id
 	}
-	ids := strings.Join(idStrings, ",")
+
+	args[len(meterIDs)] = startDate
+	args[len(meterIDs)+1] = endDate
 
 	query := fmt.Sprintf(`
 		SELECT 
@@ -55,12 +60,12 @@ func (r *PostgresConsumptionRepository) GetConsumptionByPeriod(
 			SUM(exported) as exported
 		FROM consumptions
 		WHERE meter_id IN (%s)
-		AND reading_date BETWEEN $1 AND $2
+		AND reading_date BETWEEN $%d AND $%d
 		GROUP BY meter_id, period
 		ORDER BY period
-	`, periodExpression, ids)
+	`, periodExpression, strings.Join(placeholders, ","), len(meterIDs)+1, len(meterIDs)+2)
 
-	rows, err := r.db.Query(query, startDate, endDate)
+	rows, err := r.db.Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
